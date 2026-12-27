@@ -459,24 +459,119 @@ apply_panel_shape() {
         return 0
     fi
 
+    # 1. Hafif (~1.5 KB) JS betiği ile paneli FluentFrost düzenine geçir (Linux MAX_ARG_STRLEN sınırına takılmaz)
     local js_script
-    js_script="$(python3 - "$SCRIPT_DIR/templates/shape-panel.js.tpl" "$preset_dir" "$settings_file" "$overrides_file" <<'PYEOF'
+    js_script="$(python3 - "$SCRIPT_DIR/templates/shape-panel.js.tpl" "$preset_dir" <<'PYEOF'
 import json, sys
-tpl_path, preset_dir, settings_path, overrides_path = sys.argv[1:5]
+tpl_path, preset_dir = sys.argv[1:3]
 tpl = open(tpl_path, "r", encoding="utf-8").read()
-settings_str = open(settings_path, "r", encoding="utf-8").read().strip() if settings_path else "{}"
-overrides_str = open(overrides_path, "r", encoding="utf-8").read().strip() if overrides_path else "{}"
-out = tpl.replace("__PRESET_DIR_JSON__", json.dumps(preset_dir))
-out = out.replace("__GLOBAL_SETTINGS_JSON__", json.dumps(settings_str))
-out = out.replace("__OVERRIDES_JSON__", json.dumps(overrides_str))
-sys.stdout.write(out)
+sys.stdout.write(tpl.replace("__PRESET_DIR_JSON__", json.dumps(preset_dir)))
 PYEOF
 )"
 
-    if "$QDBUS_BIN" org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript "$js_script"; then
-        echo "[TAMAM] Panel FluentFrost dizilimine ve geometrisine geçirildi (görev yöneticisi kısayolları korundu)."
-    else
+    if ! "$QDBUS_BIN" org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript "$js_script"; then
         echo "[UYARI] PlasmaShell D-Bus çağrısı başarısız oldu (aktif grafik oturumu gerekir)." >&2
+        return 0
+    fi
+
+    echo "[TAMAM] Panel FluentFrost dizilimine ve geometrisine geçirildi (görev yöneticisi kısayolları korundu)."
+
+    # 2. Büyük Panel Colorizer JSON ayarlarını (globalSettings + configurationOverrides) doğrudan appletsrc içine yaz ve PlasmaShell'i yenile
+    local appletsrc="$CONFIG_DIR/plasma-org.kde.plasma.desktop-appletsrc"
+    if [[ -f "$appletsrc" && -f "$settings_file" && -f "$overrides_file" ]]; then
+        echo "[BİLGİ] Panel Colorizer (FluentFrost) cam ada ayarları uygulanıyor..."
+        local used_systemd=false
+        if command -v systemctl >/dev/null 2>&1 && systemctl --user is-active --quiet plasma-plasmashell.service 2>/dev/null; then
+            used_systemd=true
+            systemctl --user stop plasma-plasmashell.service || true
+        elif command -v kquitapp6 >/dev/null 2>&1; then
+            kquitapp6 plasmashell >/dev/null 2>&1 || true
+        fi
+        sleep 1
+
+        python3 - "$appletsrc" "$preset_dir" "$settings_file" "$overrides_file" <<'PYEOF'
+import re, sys
+
+appletsrc_path, preset_dir, settings_path, overrides_path = sys.argv[1:5]
+settings_str = open(settings_path, "r", encoding="utf-8").read().strip()
+overrides_str = open(overrides_path, "r", encoding="utf-8").read().strip()
+lines = open(appletsrc_path, "r", encoding="utf-8").read().splitlines()
+
+# luisbocanegra.panel.colorizer eklentisinin [Containments][C][Applets][A] başlığını bul
+target_prefix = None
+cur_header = None
+for line in lines:
+    s = line.strip()
+    if s.startswith("[") and s.endswith("]"):
+        cur_header = s
+    elif cur_header and s == "plugin=luisbocanegra.panel.colorizer":
+        target_prefix = cur_header
+        break
+
+if not target_prefix:
+    print("[UYARI] appletsrc içinde luisbocanegra.panel.colorizer bulunamadı.", file=sys.stderr)
+    sys.exit(0)
+
+gen_header = f"{target_prefix}[Configuration][General]"
+new_kv = {
+    "configurationOverrides": overrides_str,
+    "globalSettings": settings_str,
+    "hideWidget": "true",
+    "islandSeparatorWidget": "zayron.simple.separator",
+    "islandsEnabled": "true",
+    "lastPreset": preset_dir,
+}
+
+out = []
+in_gen = False
+found_gen = False
+written_keys = set()
+
+for line in lines:
+    s = line.strip()
+    if s.startswith("[") and s.endswith("]"):
+        if in_gen:
+            for k, v in new_kv.items():
+                if k not in written_keys:
+                    out.append(f"{k}={v}")
+            in_gen = False
+        if s == gen_header:
+            in_gen = True
+            found_gen = True
+            written_keys = set()
+        out.append(line)
+    elif in_gen and "=" in line:
+        k = line.split("=", 1)[0]
+        if k in new_kv:
+            out.append(f"{k}={new_kv[k]}")
+            written_keys.add(k)
+        else:
+            out.append(line)
+    else:
+        out.append(line)
+
+if in_gen:
+    for k, v in new_kv.items():
+        if k not in written_keys:
+            out.append(f"{k}={v}")
+
+if not found_gen:
+    out.append("")
+    out.append(gen_header)
+    for k, v in new_kv.items():
+        out.append(f"{k}={v}")
+
+open(appletsrc_path, "w", encoding="utf-8").write("\n".join(out) + "\n")
+print(f"[TAMAM] Panel Colorizer FluentFrost preset ayarları yazıldı ({gen_header}).")
+PYEOF
+
+        if [[ "$used_systemd" == true ]]; then
+            systemctl --user start plasma-plasmashell.service || true
+        elif command -v kstart >/dev/null 2>&1; then
+            nohup kstart plasmashell >/dev/null 2>&1 &
+        else
+            nohup plasmashell >/dev/null 2>&1 &
+        fi
     fi
 }
 

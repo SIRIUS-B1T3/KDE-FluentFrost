@@ -1,11 +1,11 @@
-// KDE-FluentFrost — Plasma 6 Panel Dizilim ve Şekillendirme Betiği
+// KDE-FluentFrost — Plasma 6 Panel Dizilim ve Şekillendirme Betiği (~1.5 KB)
 // Paneli FluentFrost dizilimine ve geometrisine geçirir; kullanıcının mevcut
-// görev yöneticisi sabitlenmiş uygulamalarını (launchers) ve araç verilerini korur.
+// görev yöneticisi sabitlenmiş uygulamalarını (launchers) korur.
 
 var savedLaunchers = null;
 var existingPanels = panels();
 
-// 1. Mevcut panellerden kullanıcının araç içi verilerini (sabitlenmiş uygulamalar vb.) kurtar
+// 1. Mevcut panellerden kullanıcının araç içi verilerini (sabitlenmiş uygulamalar) kurtar
 for (var i = 0; i < existingPanels.length; i++) {
     var oldWidgets = existingPanels[i].widgets();
     for (var j = 0; j < oldWidgets.length; j++) {
@@ -20,7 +20,7 @@ for (var i = 0; i < existingPanels.length; i++) {
     }
 }
 
-// 2. Eski panelleri temizle
+// 2. Eski panelleri kaldır
 for (var i = 0; i < existingPanels.length; i++) {
     existingPanels[i].remove();
 }
@@ -62,8 +62,6 @@ try {
     pc.writeConfig("islandsEnabled", true);
     pc.writeConfig("islandSeparatorWidget", "zayron.simple.separator");
     pc.writeConfig("lastPreset", __PRESET_DIR_JSON__);
-    pc.writeConfig("globalSettings", __GLOBAL_SETTINGS_JSON__);
-    pc.writeConfig("configurationOverrides", __OVERRIDES_JSON__);
 } catch (e) {}
 
 try {
