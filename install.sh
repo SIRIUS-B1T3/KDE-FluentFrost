@@ -250,8 +250,12 @@ install_plasmoid_from_git() {
     if git clone --depth 1 "$repo_url" "$tmp_dir/repo"; then
         local pkg_path="$tmp_dir/repo"
         [[ -n "$subdir" ]] && pkg_path="$tmp_dir/repo/$subdir"
-        if ! "$KPACKAGETOOL" -t Plasma/Applet -u "$pkg_path" 2>/dev/null; then
-            "$KPACKAGETOOL" -t Plasma/Applet -i "$pkg_path"
+        if "$KPACKAGETOOL" -t Plasma/Applet -u "$pkg_path" >/dev/null 2>&1; then
+            echo "[TAMAM] Güncellendi: $repo_url"
+        elif "$KPACKAGETOOL" -t Plasma/Applet -i "$pkg_path"; then
+            echo "[TAMAM] Kuruldu: $repo_url"
+        else
+            echo "[UYARI] Plasmoid kurulumu başarısız oldu ($repo_url), devam ediliyor." >&2
         fi
     else
         echo "[UYARI] $repo_url klonlanamadı, atlandı." >&2
@@ -279,10 +283,28 @@ except Exception:
         local tmp_dir
         tmp_dir="$(mktemp -d)"
         echo "[İNDİRİLİYOR] Simple Separator (KDE Store #2137418)"
-        if curl -fsSL "$dl_url" -o "$tmp_dir/simple-separator.plasmoid"; then
-            if ! "$KPACKAGETOOL" -t Plasma/Applet -u "$tmp_dir/simple-separator.plasmoid" 2>/dev/null; then
-                "$KPACKAGETOOL" -t Plasma/Applet -i "$tmp_dir/simple-separator.plasmoid"
+        if curl -fsSL "$dl_url" -o "$tmp_dir/pkg_archive"; then
+            mkdir -p "$tmp_dir/extracted"
+            if tar -xf "$tmp_dir/pkg_archive" -C "$tmp_dir/extracted" 2>/dev/null || unzip -q "$tmp_dir/pkg_archive" -d "$tmp_dir/extracted" 2>/dev/null; then
+                local meta_file pkg_dir
+                meta_file="$(find "$tmp_dir/extracted" -maxdepth 3 \( -name "metadata.json" -o -name "metadata.desktop" \) -print -quit)"
+                if [[ -n "$meta_file" ]]; then
+                    pkg_dir="$(dirname "$meta_file")"
+                    if "$KPACKAGETOOL" -t Plasma/Applet -u "$pkg_dir" >/dev/null 2>&1; then
+                        echo "[TAMAM] Simple Separator güncellendi."
+                    elif "$KPACKAGETOOL" -t Plasma/Applet -i "$pkg_dir"; then
+                        echo "[TAMAM] Simple Separator kuruldu."
+                    else
+                        echo "[UYARI] Simple Separator kurulamadı; manuel kurulum: https://store.kde.org/p/2137418" >&2
+                    fi
+                else
+                    echo "[UYARI] Simple Separator arşivi içinde metadata.json bulunamadı; manuel kurulum: https://store.kde.org/p/2137418" >&2
+                fi
+            else
+                echo "[UYARI] Simple Separator arşivi açılamadı; manuel kurulum: https://store.kde.org/p/2137418" >&2
             fi
+        else
+            echo "[UYARI] Simple Separator indirilemedi; manuel kurulum: https://store.kde.org/p/2137418" >&2
         fi
         rm -rf "$tmp_dir"
     else
