@@ -1,0 +1,175 @@
+{
+  "package": {
+    "name": "KDE-FluentFrost",
+    "version": "1.0.0",
+    "author": "SIRIUS-B1T3",
+    "repository": "https://github.com/SIRIUS-B1T3/KDE-FluentFrost",
+    "license": "GPL-3.0-only",
+    "target_plasma_major": 6,
+    "supported_sessions": ["wayland", "x11"]
+  },
+  "categories": [
+    {
+      "id": "panel",
+      "name": "Panel",
+      "items": [
+        {
+          "name": "Alt Yüzer Panel Şablonu (thickness=52, floating=1, auto-dodge)",
+          "id": "org.kde.panel",
+          "source_type": "Yerel Şablon",
+          "source_url": "templates/panel-layout.js.tpl",
+          "license": "GPL-3.0-only"
+        },
+        {
+          "name": "Kontrol İstasyonu (kglasscontrol)",
+          "id": "org.sirius.kontrolistasyonu",
+          "source_type": "GitHub",
+          "source_url": "https://github.com/SIRIUS-B1T3/kglasscontrol",
+          "license": "GPL-3.0-or-later"
+        },
+        {
+          "name": "Simple Separator",
+          "id": "zayron.simple.separator",
+          "version": "1.4.4",
+          "source_type": "KDE Store",
+          "source_url": "https://store.kde.org/p/2137418",
+          "license": "GPL-3.0-or-later"
+        },
+        {
+          "name": "Panel Colorizer + FluentFrost Preset",
+          "id": "luisbocanegra.panel.colorizer",
+          "version": "8.2.0",
+          "source_type": "GitHub",
+          "source_url": "https://github.com/luisbocanegra/plasma-panel-colorizer",
+          "license": "GPL-3.0-only"
+        },
+        {
+          "name": "Simgesel Görev Yöneticisi (Temiz Boş Şablon)",
+          "id": "org.kde.plasma.icontasks",
+          "source_type": "KDE Plasma Dahili",
+          "source_url": "builtin",
+          "license": "GPL-2.0-or-later"
+        }
+      ]
+    },
+    {
+      "id": "widgets",
+      "name": "Masaüstü Widget'ları",
+      "items": [
+        {
+          "name": "Sirius Network Speed (kglassnetspeed)",
+          "id": "org.sirius.plasmoid.networkspeed",
+          "source_type": "GitHub",
+          "source_url": "https://github.com/SIRIUS-B1T3/kglassnetspeed",
+          "license": "GPL-3.0-only"
+        },
+        {
+          "name": "Cam Saat ve Hava Kartı (kglassc)",
+          "id": "org.kwin6.camkart",
+          "source_type": "GitHub",
+          "source_url": "https://github.com/SIRIUS-B1T3/kglassc",
+          "license": "GPL-3.0-only"
+        }
+      ]
+    },
+    {
+      "id": "sounds",
+      "name": "Ses",
+      "items": [
+        {
+          "name": "Modern Minimal UI Sounds",
+          "id": "modern-minimal-ui-sounds-v1.2",
+          "version": "1.2",
+          "source_type": "GitHub",
+          "source_url": "https://github.com/cadecomposer/modern-minimal-ui-sounds",
+          "license": "CC-BY-SA-4.0"
+        }
+      ]
+    },
+    {
+      "id": "windows",
+      "name": "Pencereler",
+      "items": [
+        {
+          "name": "Breeze Pencere Dekorasyonu & Stil (ButtonLarge, WD_FULL)",
+          "id": "breezerc",
+          "source_type": "Yerel Şablon",
+          "source_url": "templates/breezerc.tpl",
+          "license": "GPL-3.0-only"
+        }
+      ]
+    },
+    {
+      "id": "theme",
+      "name": "Renk & Tema",
+      "items": [
+        {
+          "name": "BreezeLight Renk Şeması & Animasyon Hızı (0.707)",
+          "id": "BreezeLight",
+          "source_type": "KDE Plasma Dahili + Şablon",
+          "source_url": "templates/kdeglobals.tpl",
+          "license": "GPL-3.0-only"
+        }
+      ]
+    },
+    {
+      "id": "icons",
+      "name": "Simgeler & İmleç",
+      "items": [
+        {
+          "name": "Win11 Icon Theme",
+          "id": "Win11",
+          "source_type": "GitHub",
+          "source_url": "https://github.com/yeyushengfan258/Win11-icon-theme",
+          "license": "GPL-3.0-only"
+        },
+        {
+          "name": "Breeze Cursors",
+          "id": "breeze_cursors",
+          "source_type": "KDE Plasma Dahili",
+          "source_url": "builtin",
+          "license": "GPL-2.0-or-later"
+        }
+      ]
+    },
+    {
+      "id": "fonts",
+      "name": "Yazı Tipleri",
+      "items": [
+        {
+          "name": "Noto Sans (10pt) + GTK 3/4 Senkronizasyonu",
+          "id": "noto-fonts",
+          "source_type": "Dağıtım Deposu",
+          "source_url": "templates/gtk-settings.ini.tpl",
+          "license": "OFL-1.1"
+        }
+      ]
+    },
+    {
+      "id": "wallpaper",
+      "name": "Duvar Kağıdı",
+      "items": [
+        {
+          "name": "FluentFrost Duvar Kağıdı (3841x2400, 16:10)",
+          "id": "fluentfrost-wallpaper",
+          "source_type": "Yerel Varlık",
+          "source_url": "assets/wallpapers/fluentfrost-wallpaper.jpg",
+          "license": "DOĞRULANAMADI"
+        }
+      ]
+    },
+    {
+      "id": "kwin",
+      "name": "KWin Efekt & Betikleri",
+      "items": [
+        {
+          "name": "KWin 6 Efektleri (Blur, Magic Lamp, Translucency, Wobbly Windows)",
+          "id": "kwinrc-plugins",
+          "source_type": "KDE KWin 6 Dahili",
+          "source_url": "templates/kwinrc.tpl",
+          "license": "GPL-3.0-only"
+        }
+      ]
+    }
+  ]
+}
