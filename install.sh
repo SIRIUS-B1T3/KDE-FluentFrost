@@ -126,9 +126,6 @@ check_component_status() {
         Win11)
             [[ -d "$DATA_DIR/icons/Win11" || -d "/usr/share/icons/Win11" ]] && echo "KURULU" || echo "EKSİK"
             ;;
-        WillowLight)
-            [[ -d "$DATA_DIR/aurorae/themes/WillowLight" || -d "/usr/share/aurorae/themes/WillowLight" ]] && echo "KURULU" || echo "EKSİK"
-            ;;
         fluentfrost-wallpaper)
             [[ -f "$SCRIPT_DIR/assets/wallpapers/fluentfrost-wallpaper.jpg" ]] && echo "PAKETTE HAZIR" || echo "EKSİK"
             ;;
@@ -176,10 +173,8 @@ print_category_details() {
             echo "    Kaynak: GitHub (https://github.com/cadecomposer/modern-minimal-ui-sounds) | Lisans: CC-BY-SA-4.0 | Durum: $(check_component_status modern-minimal-ui-sounds-v1.2)"
             ;;
         windows)
-            echo " 1. WillowLight Aurorae Pencere Dekorasyonu (doncsugar/willow-theme)"
-            echo "    Kaynak: GitHub (https://github.com/doncsugar/willow-theme) | Lisans: GPL-3.0-only | Durum: $(check_component_status WillowLight)"
-            echo " 2. Breeze Uygulama Stili (ButtonLarge, WD_FULL)"
-            echo "    Kaynak: templates/breezerc.tpl | Lisans: GPL-3.0-only | Durum: HAZIR"
+            echo " 1. Breeze Yerel Plasma 6 Pencere Dekorasyonu (org.kde.breeze) & Stil (ButtonLarge, WD_FULL)"
+            echo "    Kaynak: KDE Plasma 6 Dahili + templates/breezerc.tpl | Lisans: GPL-3.0-only | Durum: HAZIR"
             ;;
         theme)
             echo " 1. BreezeLight Renk Şeması & Animasyon Hızı (0.707)"
@@ -344,10 +339,6 @@ confirm_and_install_deps() {
         actions+=("GitHub -> https://github.com/yeyushengfan258/Win11-icon-theme.git -> $DATA_DIR/icons")
     fi
 
-    if [[ "${CAT_ENABLED[windows]}" -eq 1 && "$(check_component_status WillowLight)" == "EKSİK" ]]; then
-        actions+=("GitHub -> https://github.com/doncsugar/willow-theme.git (aurorae-themes/WillowLight -> $DATA_DIR/aurorae/themes/WillowLight)")
-    fi
-
     if [[ "${#actions[@]}" -eq 0 ]]; then
         echo "[BİLGİ] Harici GitHub/KDE Store indirmesi gerekmiyor."
         return 0
@@ -400,20 +391,6 @@ confirm_and_install_deps() {
         git clone --depth 1 https://github.com/yeyushengfan258/Win11-icon-theme.git "$tmp_dir/Win11-icon-theme"
         mkdir -p "$DATA_DIR/icons"
         "$tmp_dir/Win11-icon-theme/install.sh" -d "$DATA_DIR/icons"
-        rm -rf "$tmp_dir"
-    fi
-
-    if [[ "${CAT_ENABLED[windows]}" -eq 1 && "$(check_component_status WillowLight)" == "EKSİK" ]]; then
-        local tmp_dir
-        tmp_dir="$(mktemp -d)"
-        echo "[İNDİRİLİYOR] https://github.com/doncsugar/willow-theme.git (WillowLight Aurorae)"
-        if git clone --depth 1 https://github.com/doncsugar/willow-theme.git "$tmp_dir/willow-theme"; then
-            mkdir -p "$DATA_DIR/aurorae/themes"
-            cp -r "$tmp_dir/willow-theme/aurorae-themes/WillowLight" "$DATA_DIR/aurorae/themes/WillowLight"
-            echo "[TAMAM] WillowLight pencere dekorasyonu kuruldu."
-        else
-            echo "[UYARI] WillowLight pencere dekorasyonu indirilemedi." >&2
-        fi
         rm -rf "$tmp_dir"
     fi
 }
@@ -632,12 +609,14 @@ apply_templates() {
     fi
 
     if [[ "${CAT_ENABLED[theme]}" -eq 1 ]]; then
-        "$KWRITECONFIG" --file kdeglobals --group General --key ColorScheme BreezeLight
+        if command -v plasma-apply-colorscheme >/dev/null 2>&1; then
+            # Önce kwriteconfig6 ile ColorScheme yazılmaz; yoksa plasma-apply-colorscheme RGB renk tablolarını atlar
+            plasma-apply-colorscheme BreezeLight >/dev/null 2>&1 || true
+        else
+            "$KWRITECONFIG" --file kdeglobals --group General --key ColorScheme BreezeLight
+        fi
         "$KWRITECONFIG" --file kdeglobals --group KDE --key AnimationDurationFactor 0.7071067811865475
         "$KWRITECONFIG" --file kdeglobals --group KDE --key widgetStyle Breeze
-        if command -v plasma-apply-colorscheme >/dev/null 2>&1; then
-            plasma-apply-colorscheme BreezeLight >/dev/null 2>&1 || true
-        fi
     fi
 
     if [[ "${CAT_ENABLED[icons]}" -eq 1 ]]; then
@@ -653,18 +632,16 @@ apply_templates() {
     fi
 
     if [[ "${CAT_ENABLED[windows]}" -eq 1 ]]; then
-        if [[ -d "$DATA_DIR/aurorae/themes/WillowLight" || -d "/usr/share/aurorae/themes/WillowLight" ]]; then
-            "$KWRITECONFIG" --file kwinrc --group org.kde.kdecoration2 --key library org.kde.kwin.aurorae.v2
-            "$KWRITECONFIG" --file kwinrc --group org.kde.kdecoration2 --key theme __aurorae__svg__WillowLight
-            echo "[TAMAM] Pencere dekorasyonu (WillowLight Aurorae) yapılandırıldı."
-        else
-            "$KWRITECONFIG" --file kwinrc --group org.kde.kdecoration2 --key library org.kde.breeze
-            "$KWRITECONFIG" --file kwinrc --group org.kde.kdecoration2 --key theme Breeze
-            echo "[TAMAM] Pencere dekorasyonu (Breeze fallback) yapılandırıldı."
+        # Önceki sürümden kalan Plasma 5 uyumlu WillowLight Aurorae teması kcm_kwindecoration çökmesine yol açabileceği için temizlenir
+        if [[ -d "$DATA_DIR/aurorae/themes/WillowLight" ]]; then
+            rm -rf "$DATA_DIR/aurorae/themes/WillowLight"
         fi
+        "$KWRITECONFIG" --file kwinrc --group org.kde.kdecoration2 --key library org.kde.breeze
+        "$KWRITECONFIG" --file kwinrc --group org.kde.kdecoration2 --key theme Breeze
         "$KWRITECONFIG" --file breezerc --group Style --key MenuItemDrawStrongFocus false
         "$KWRITECONFIG" --file breezerc --group Style --key WindowDragMode WD_FULL
         "$KWRITECONFIG" --file breezerc --group Windeco --key ButtonSize ButtonLarge
+        echo "[TAMAM] Pencere dekorasyonu (Breeze / ButtonLarge / WD_FULL) yapılandırıldı."
     fi
 
     if [[ "${CAT_ENABLED[kwin]}" -eq 1 && "$PLASMA_MAJOR" == "6" ]]; then

@@ -11,5 +11,4 @@ Bu paketteki kurulum betikleri ve şablon dosyaları **SIRIUS-B1T3** tarafından
 | Panel Colorizer | `luisbocanegra.panel.colorizer` | Luis Bocanegra | `8.2.0` | [GitHub](https://github.com/luisbocanegra/plasma-panel-colorizer) | `GPL-3.0-only` | Öncelik 1: GitHub / `kpackagetool6` |
 | Win11 Icon Theme | `Win11` | yeyushengfan258 (Yaru tabanlı) | Güncel (`main`) | [GitHub](https://github.com/yeyushengfan258/Win11-icon-theme) | `GPL-3.0-only` | Öncelik 1: GitHub (`install.sh`) |
 | Modern Minimal UI Sounds | `modern-minimal-ui-sounds-v1.2` | cadecomposer | `1.2` | [GitHub](https://github.com/cadecomposer/modern-minimal-ui-sounds) | `CC-BY-SA-4.0` | Öncelik 1: GitHub (`git clone`) |
-| WillowLight Window Decoration | `__aurorae__svg__WillowLight` | doncsugar | Güncel (`main`) | [GitHub](https://github.com/doncsugar/willow-theme) | `GPL-3.0-only` | Öncelik 1: GitHub (`aurorae-themes/WillowLight`) |
 | FluentFrost Duvar Kağıdı | `fluentfrost-wallpaper.jpg` | `DOĞRULANAMADI` | `3841x2400` (16:10) | Yerel paket (`assets/wallpapers/`) | `DOĞRULANAMADI` (Kullanıcı onayıyla dahil edildi) | Yerel varlık (dinamik `$HOME` kopyası) |
