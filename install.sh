@@ -71,6 +71,7 @@ PLASMA_MAJOR="0"
 SESSION_TYPE="${XDG_SESSION_TYPE:-bilinmiyor}"
 KPACKAGETOOL=""
 KWRITECONFIG=""
+QDBUS_BIN=""
 
 detect_system() {
     if [[ -r /etc/os-release ]]; then
@@ -95,6 +96,13 @@ detect_system() {
         KPACKAGETOOL="kpackagetool5"
         KWRITECONFIG="kwriteconfig5"
     fi
+
+    for qb in qdbus6 qdbus-qt6 qdbus; do
+        if command -v "$qb" >/dev/null 2>&1; then
+            QDBUS_BIN="$qb"
+            break
+        fi
+    done
 }
 
 check_plasmoid_status() {
@@ -127,6 +135,15 @@ check_component_status() {
     esac
 }
 
+print_panel_notice() {
+    echo ""
+    echo "  [UYARI — PANEL ŞEKİLLENDİRME POLİTİKASI]"
+    echo "  Yalnızca mevcut panelinizin kendisi (alt konum, 52px yükseklik, yüzer/floating,"
+    echo "  ortalı, içeriğe sığdır, pencerelerden kaçma) ve Panel Colorizer (FluentFrost preset)"
+    echo "  şekillendirilecektir. Panelinizdeki mevcut araçların (widget) konumları ve kişisel"
+    echo "  ayarları DEĞİŞTİRİLMEYECEKTİR."
+}
+
 print_category_details() {
     local cat_id="$1"
     echo ""
@@ -135,16 +152,15 @@ print_category_details() {
     echo "================================================================"
     case "$cat_id" in
         panel)
-            echo " 1. Alt Yüzer Panel Şablonu (thickness=52, floating=1, auto-dodge)"
-            echo "    Kaynak: templates/panel-layout.js.tpl | Lisans: GPL-3.0-only | Durum: HAZIR"
+            echo " 1. Mevcut Paneli Şekillendirme (thickness=52, floating=1, center, fit, dodgewindows)"
+            echo "    Kaynak: templates/shape-panel.js.tpl | Lisans: GPL-3.0-only | Durum: HAZIR"
             echo " 2. Kontrol İstasyonu (org.sirius.kontrolistasyonu)"
             echo "    Kaynak: GitHub (https://github.com/SIRIUS-B1T3/kglasscontrol) | Lisans: GPL-3.0-or-later | Durum: $(check_component_status org.sirius.kontrolistasyonu)"
             echo " 3. Simple Separator (zayron.simple.separator v1.4.4)"
             echo "    Kaynak: KDE Store (https://store.kde.org/p/2137418) | Lisans: GPL-3.0-or-later | Durum: $(check_component_status zayron.simple.separator)"
             echo " 4. Panel Colorizer + FluentFrost Preset (luisbocanegra.panel.colorizer v8.2.0)"
             echo "    Kaynak: GitHub (https://github.com/luisbocanegra/plasma-panel-colorizer) | Lisans: GPL-3.0-only | Durum: $(check_component_status luisbocanegra.panel.colorizer)"
-            echo " 5. Simgesel Görev Yöneticisi (org.kde.plasma.icontasks — Temiz Boş Şablon)"
-            echo "    Kaynak: KDE Plasma Dahili | Lisans: GPL-2.0-or-later | Durum: DAHİLİ"
+            print_panel_notice
             ;;
         widgets)
             echo " 1. Sirius Network Speed (org.sirius.plasmoid.networkspeed)"
@@ -157,8 +173,8 @@ print_category_details() {
             echo "    Kaynak: GitHub (https://github.com/cadecomposer/modern-minimal-ui-sounds) | Lisans: CC-BY-SA-4.0 | Durum: $(check_component_status modern-minimal-ui-sounds-v1.2)"
             ;;
         windows)
-            echo " 1. Breeze Pencere Dekorasyonu & Stil (ButtonLarge, WD_FULL)"
-            echo "    Kaynak: templates/breezerc.tpl | Lisans: GPL-3.0-only | Durum: HAZIR"
+            echo " 1. Breeze Pencere Dekorasyonu (org.kde.breeze) & Stil (ButtonLarge, WD_FULL)"
+            echo "    Kaynak: templates/breezerc.tpl + kwinrc [org.kde.kdecoration2] | Lisans: GPL-3.0-only | Durum: HAZIR"
             ;;
         theme)
             echo " 1. BreezeLight Renk Şeması & Animasyon Hızı (0.707)"
@@ -230,13 +246,48 @@ install_plasmoid_from_git() {
     local subdir="$2"
     local tmp_dir
     tmp_dir="$(mktemp -d)"
-    git clone --depth 1 "$repo_url" "$tmp_dir/repo"
-    local pkg_path="$tmp_dir/repo"
-    [[ -n "$subdir" ]] && pkg_path="$tmp_dir/repo/$subdir"
-    if ! "$KPACKAGETOOL" -t Plasma/Applet -u "$pkg_path" 2>/dev/null; then
-        "$KPACKAGETOOL" -t Plasma/Applet -i "$pkg_path"
+    echo "[İNDİRİLİYOR] $repo_url"
+    if git clone --depth 1 "$repo_url" "$tmp_dir/repo"; then
+        local pkg_path="$tmp_dir/repo"
+        [[ -n "$subdir" ]] && pkg_path="$tmp_dir/repo/$subdir"
+        if ! "$KPACKAGETOOL" -t Plasma/Applet -u "$pkg_path" 2>/dev/null; then
+            "$KPACKAGETOOL" -t Plasma/Applet -i "$pkg_path"
+        fi
+    else
+        echo "[UYARI] $repo_url klonlanamadı, atlandı." >&2
     fi
     rm -rf "$tmp_dir"
+}
+
+install_simple_separator_from_store() {
+    if ! command -v curl >/dev/null 2>&1 || ! command -v python3 >/dev/null 2>&1; then
+        echo "[UYARI] Simple Separator için curl/python3 bulunamadı; manuel kurulum: https://store.kde.org/p/2137418"
+        return 0
+    fi
+    local dl_url
+    dl_url="$(curl -fsSL "https://api.kde-look.org/ocs/v1/content/data/2137418?format=json" 2>/dev/null | python3 -c '
+import json, sys
+try:
+    d = json.load(sys.stdin)["data"][0]
+    for k in sorted(d.keys()):
+        if k.startswith("downloadlink") and d[k]:
+            print(d[k]); break
+except Exception:
+    pass
+' || true)"
+    if [[ -n "$dl_url" ]]; then
+        local tmp_dir
+        tmp_dir="$(mktemp -d)"
+        echo "[İNDİRİLİYOR] Simple Separator (KDE Store #2137418)"
+        if curl -fsSL "$dl_url" -o "$tmp_dir/simple-separator.plasmoid"; then
+            if ! "$KPACKAGETOOL" -t Plasma/Applet -u "$tmp_dir/simple-separator.plasmoid" 2>/dev/null; then
+                "$KPACKAGETOOL" -t Plasma/Applet -i "$tmp_dir/simple-separator.plasmoid"
+            fi
+        fi
+        rm -rf "$tmp_dir"
+    else
+        echo "[UYARI] KDE Store indirme bağlantısı alınamadı; manuel kurulum: https://store.kde.org/p/2137418"
+    fi
 }
 
 # --- ADIM C: Bağımlılık ve GitHub İndirme Onayı ---
@@ -246,10 +297,10 @@ confirm_and_install_deps() {
     if [[ "${CAT_ENABLED[panel]}" -eq 1 ]]; then
         actions+=("GitHub -> https://github.com/SIRIUS-B1T3/kglasscontrol (org.sirius.kontrolistasyonu -> $KPACKAGETOOL)")
         if [[ "$(check_component_status luisbocanegra.panel.colorizer)" == "EKSİK" ]]; then
-            actions+=("GitHub -> https://github.com/luisbocanegra/plasma-panel-colorizer (Panel Colorizer)")
+            actions+=("GitHub -> https://github.com/luisbocanegra/plasma-panel-colorizer (package/ -> $KPACKAGETOOL)")
         fi
         if [[ "$(check_component_status zayron.simple.separator)" == "EKSİK" ]]; then
-            actions+=("KDE Store #2137418 -> https://store.kde.org/p/2137418 (Simple Separator)")
+            actions+=("KDE Store #2137418 -> https://store.kde.org/p/2137418 (Simple Separator -> $KPACKAGETOOL)")
         fi
     fi
 
@@ -279,11 +330,11 @@ confirm_and_install_deps() {
     echo "==================================================================="
 
     if [[ "$DRY_RUN" == true ]]; then
-        echo "[DRY-RUN] Yukarıdaki indirme/kurulum işlemleri çalıştırılmadı."
+        echo "[DRY-RUN] Yukarıdaki indirme/kurulum işlemleri gerçek kurulumda onayınızla çalıştırılacaktır."
         return 0
     fi
 
-    read -r -p "Yukarıdaki GitHub/bağımlılık indirmelerini onaylıyor musunuz? [e/H]: " ans
+    read -r -p "Yukarıdaki GitHub/KDE Store indirmelerini onaylıyor musunuz? [e/H]: " ans
     if [[ ! "$ans" =~ ^[eEyY]$ ]]; then
         echo "[BİLGİ] Harici indirmeler kullanıcı tarafından atlandı."
         return 0
@@ -294,6 +345,12 @@ confirm_and_install_deps() {
     else
         if [[ "${CAT_ENABLED[panel]}" -eq 1 ]]; then
             install_plasmoid_from_git "https://github.com/SIRIUS-B1T3/kglasscontrol.git" "org.sirius.kontrolistasyonu"
+            if [[ "$(check_component_status luisbocanegra.panel.colorizer)" == "EKSİK" ]]; then
+                install_plasmoid_from_git "https://github.com/luisbocanegra/plasma-panel-colorizer.git" "package"
+            fi
+            if [[ "$(check_component_status zayron.simple.separator)" == "EKSİK" ]]; then
+                install_simple_separator_from_store
+            fi
         fi
         if [[ "${CAT_ENABLED[widgets]}" -eq 1 ]]; then
             install_plasmoid_from_git "https://github.com/SIRIUS-B1T3/kglassnetspeed.git" ""
@@ -323,12 +380,12 @@ create_backup() {
     local bdir="$BACKUP_ROOT/$ts"
 
     if [[ "$DRY_RUN" == true ]]; then
-        echo "[DRY-RUN] Yedek oluşturulacaktı: $bdir"
+        echo "[DRY-RUN] Yedek oluşturulacak konum: $bdir"
         return 0
     fi
 
     mkdir -p "$bdir/config"
-    local files=(kdeglobals plasmarc plasmashellrc kwinrc breezerc kscreenlockerrc plasma-org.kde.plasma.desktop-appletsrc gtk-3.0/settings.ini gtk-4.0/settings.ini)
+    local files=(kdeglobals plasmarc plasmashellrc kwinrc breezerc kscreenlockerrc kcminputrc plasma-org.kde.plasma.desktop-appletsrc gtk-3.0/settings.ini gtk-4.0/settings.ini)
     : > "$bdir/manifest.txt"
     for f in "${files[@]}"; do
         if [[ -f "$CONFIG_DIR/$f" ]]; then
@@ -340,16 +397,38 @@ create_backup() {
     echo "[TAMAM] Mevcut yapılandırma yedeklendi: $bdir"
 }
 
-# --- ADIM E: Şablon Uygulama ve Sağlık Kontrolü ---
-apply_templates() {
-    if [[ "$DRY_RUN" == true ]]; then
-        echo "[DRY-RUN] Seçili kategorilerin şablonları uygulanacaktı (değişiklik yapılmadı)."
+# --- ADIM E: Şablon Uygulama, Panel Şekillendirme ve Canlı Yenileme ---
+apply_panel_shape() {
+    local preset_dir="$CONFIG_DIR/panel-colorizer/presets/FluentFrost"
+    if [[ -f "$SCRIPT_DIR/templates/panel-colorizer/FluentFrost/settings.json" ]]; then
+        mkdir -p "$preset_dir"
+        cp "$SCRIPT_DIR/templates/panel-colorizer/FluentFrost/settings.json" "$preset_dir/settings.json"
+    fi
+
+    print_panel_notice
+
+    if [[ -z "$QDBUS_BIN" ]]; then
+        echo "[UYARI] qdbus6/qdbus bulunamadı; mevcut panel canlı olarak şekillendirilemedi." >&2
         return 0
     fi
 
-    if [[ "${CAT_ENABLED[panel]}" -eq 1 && -f "$SCRIPT_DIR/templates/panel-colorizer/FluentFrost/settings.json" ]]; then
-        mkdir -p "$CONFIG_DIR/panel-colorizer/presets/FluentFrost"
-        cp "$SCRIPT_DIR/templates/panel-colorizer/FluentFrost/settings.json" "$CONFIG_DIR/panel-colorizer/presets/FluentFrost/settings.json"
+    local js_script
+    js_script="$(sed "s|__PRESET_DIR__|$preset_dir|g" "$SCRIPT_DIR/templates/shape-panel.js.tpl")"
+
+    if "$QDBUS_BIN" org.kde.PlasmaShell /PlasmaShell org.kde.PlasmaShell.evaluateScript "$js_script" >/dev/null 2>&1; then
+        echo "[TAMAM] Mevcut panel FluentFrost geometrisine göre şekillendirildi (panel araçları korundu)."
+    else
+        echo "[UYARI] PlasmaShell D-Bus çağrısı başarısız oldu (aktif grafik oturumu gerekir)." >&2
+    fi
+}
+
+apply_templates() {
+    if [[ "$DRY_RUN" == true ]]; then
+        echo "[DRY-RUN] Seçili kategorilerin şablonları uygulanacak ve panel/KWin canlı olarak yenilenecektir (değişiklik yapılmadı)."
+        if [[ "${CAT_ENABLED[panel]}" -eq 1 ]]; then
+            print_panel_notice
+        fi
+        return 0
     fi
 
     if [[ -z "$KWRITECONFIG" ]]; then
@@ -361,11 +440,17 @@ apply_templates() {
         "$KWRITECONFIG" --file kdeglobals --group General --key ColorScheme BreezeLight
         "$KWRITECONFIG" --file kdeglobals --group KDE --key AnimationDurationFactor 0.7071067811865475
         "$KWRITECONFIG" --file kdeglobals --group KDE --key widgetStyle Breeze
+        if command -v plasma-apply-colorscheme >/dev/null 2>&1; then
+            plasma-apply-colorscheme BreezeLight >/dev/null 2>&1 || true
+        fi
     fi
 
     if [[ "${CAT_ENABLED[icons]}" -eq 1 ]]; then
         "$KWRITECONFIG" --file kdeglobals --group Icons --key Theme Win11
         "$KWRITECONFIG" --file kcminputrc --group Mouse --key cursorTheme breeze_cursors
+        if command -v plasma-apply-cursortheme >/dev/null 2>&1; then
+            plasma-apply-cursortheme breeze_cursors >/dev/null 2>&1 || true
+        fi
     fi
 
     if [[ "${CAT_ENABLED[sounds]}" -eq 1 ]]; then
@@ -373,9 +458,12 @@ apply_templates() {
     fi
 
     if [[ "${CAT_ENABLED[windows]}" -eq 1 ]]; then
+        "$KWRITECONFIG" --file kwinrc --group org.kde.kdecoration2 --key library org.kde.breeze
+        "$KWRITECONFIG" --file kwinrc --group org.kde.kdecoration2 --key theme Breeze
         "$KWRITECONFIG" --file breezerc --group Style --key MenuItemDrawStrongFocus false
         "$KWRITECONFIG" --file breezerc --group Style --key WindowDragMode WD_FULL
         "$KWRITECONFIG" --file breezerc --group Windeco --key ButtonSize ButtonLarge
+        echo "[TAMAM] Pencere dekorasyonu (Breeze / ButtonLarge / WD_FULL) yapılandırıldı."
     fi
 
     if [[ "${CAT_ENABLED[kwin]}" -eq 1 && "$PLASMA_MAJOR" == "6" ]]; then
@@ -397,13 +485,27 @@ apply_templates() {
         cp "$SCRIPT_DIR/assets/wallpapers/fluentfrost-wallpaper.jpg" "$DATA_DIR/wallpapers/fluentfrost-wallpaper.jpg"
         "$KWRITECONFIG" --file kscreenlockerrc --group Greeter --group Wallpaper --group org.kde.image --group General --key Image "$DATA_DIR/wallpapers/fluentfrost-wallpaper.jpg"
         if command -v plasma-apply-wallpaperimage >/dev/null 2>&1; then
-            plasma-apply-wallpaperimage "$DATA_DIR/wallpapers/fluentfrost-wallpaper.jpg" || true
+            plasma-apply-wallpaperimage "$DATA_DIR/wallpapers/fluentfrost-wallpaper.jpg" >/dev/null 2>&1 || true
         fi
     fi
 
-    echo "[TAMAM] KDE-FluentFrost şablonları güvenle uygulandı."
+    if [[ "${CAT_ENABLED[panel]}" -eq 1 ]]; then
+        apply_panel_shape
+    fi
+
+    # KWin ve Plasma önbelleklerini canlı yenile
+    if [[ -n "$QDBUS_BIN" && ( "${CAT_ENABLED[windows]}" -eq 1 || "${CAT_ENABLED[kwin]}" -eq 1 ) ]]; then
+        "$QDBUS_BIN" org.kde.KWin /KWin reconfigure >/dev/null 2>&1 && echo "[TAMAM] KWin pencere dekorasyonu ve efektleri canlı yenilendi." || true
+    fi
+
+    if command -v kbuildsycoca6 >/dev/null 2>&1; then
+        kbuildsycoca6 --noincremental >/dev/null 2>&1 || true
+    fi
+
+    echo ""
+    echo "[TAMAM] KDE-FluentFrost kurulumu tamamlandı."
     echo "[BİLGİ] Panel Colorizer preset konumu: $CONFIG_DIR/panel-colorizer/presets/FluentFrost"
-    echo "[BİLGİ] Değişikliklerin geçerli olması için oturumu yenileyin."
+    echo "[BİLGİ] Geri almak için: ./restore.sh veya ./install.sh --rollback"
 }
 
 main() {
@@ -414,6 +516,7 @@ main() {
     echo " Paket Yöneticisi: $PKG_MGR"
     echo " Plasma Sürümü  : Plasma ${PLASMA_MAJOR} (Hedef: Plasma 6)"
     echo " Oturum Tipi    : $SESSION_TYPE"
+    echo " D-Bus Aracı    : ${QDBUS_BIN:-bulunamadı}"
     echo " Çalışma Modu   : $( [[ "$DRY_RUN" == true ]] && echo "DRY-RUN (Salt Okunur)" || echo "ETKİLEŞİMLİ KURULUM" )"
     echo "============================================================"
 
