@@ -490,33 +490,76 @@ PYEOF
         sleep 1
 
         python3 - "$appletsrc" "$preset_dir" "$settings_file" "$overrides_file" <<'PYEOF'
-import re, sys
+import json, re, sys
 
 appletsrc_path, preset_dir, settings_path, overrides_path = sys.argv[1:5]
-settings_str = open(settings_path, "r", encoding="utf-8").read().strip()
-overrides_str = open(overrides_path, "r", encoding="utf-8").read().strip()
+preset_data = json.load(open(settings_path, "r", encoding="utf-8"))
+global_settings = preset_data.get("globalSettings", preset_data)
+global_overrides = json.load(open(overrides_path, "r", encoding="utf-8"))
 lines = open(appletsrc_path, "r", encoding="utf-8").read().splitlines()
 
-# luisbocanegra.panel.colorizer eklentisinin [Containments][C][Applets][A] başlığını bul
+# 1. luisbocanegra.panel.colorizer eklentisinin containment ve applet ID'sini bul
 target_prefix = None
+target_containment = None
 cur_header = None
+containment_widgets = {}  # containment_id -> list of (applet_id_int, plugin_name)
+
+applet_re = re.compile(r"^\[Containments\]\[(\d+)\]\[Applets\]\[(\d+)\]$")
 for line in lines:
     s = line.strip()
     if s.startswith("[") and s.endswith("]"):
         cur_header = s
-    elif cur_header and s == "plugin=luisbocanegra.panel.colorizer":
-        target_prefix = cur_header
-        break
+    elif cur_header and s.startswith("plugin="):
+        m = applet_re.match(cur_header)
+        if m:
+            cid, aid = m.group(1), int(m.group(2))
+            pname = s.split("=", 1)[1]
+            containment_widgets.setdefault(cid, []).append((aid, pname))
+            if pname == "luisbocanegra.panel.colorizer":
+                target_prefix = cur_header
+                target_containment = cid
 
-if not target_prefix:
+if not target_prefix or not target_containment:
     print("[UYARI] appletsrc içinde luisbocanegra.panel.colorizer bulunamadı.", file=sys.stderr)
     sys.exit(0)
 
+# 2. Hedef paneldeki gerçek widget ID'leriyle preset ve global override eşleştirmelerini dinamik oluştur
+panel_widgets = containment_widgets.get(target_containment, [])
+
+# Preset Override 1 -> yeni paneldeki org.kde.plasma.icontasks ID'sine bağla
+preset_co = global_settings.setdefault("configurationOverrides", {})
+preset_co["associations"] = [
+    {"id": aid, "name": pname, "presets": ["Preset Override 1"]}
+    for aid, pname in panel_widgets
+    if pname == "org.kde.plasma.icontasks"
+]
+
+# Global Overrides -> yeni paneldeki aktif widget ID'lerine bağla
+global_map = {
+    "org.kde.plasma.icontasks": ["Global Override 1"],
+    "org.kde.plasma.kickoff": ["Global Override 1"],
+    "org.kde.plasma.panelspacer": ["Global Override 1"],
+    "zayron.simple.separator": ["Global Override 1"],
+    "org.kde.plasma.systemtray": ["Sistem Tepsisi"],
+    "org.kde.plasma.digitalclock": ["saat"],
+}
+global_overrides["associations"] = [
+    {"id": aid, "name": pname, "presets": global_map[pname]}
+    for aid, pname in panel_widgets
+    if pname in global_map
+]
+
+# Güncel ID'lerle preset dosyasını da kaydet (manuel yüklemelerde de birebir tutsun)
+if "globalSettings" in preset_data:
+    preset_data["globalSettings"] = global_settings
+    open(f"{preset_dir}/settings.json", "w", encoding="utf-8").write(json.dumps(preset_data, indent=2))
+
 gen_header = f"{target_prefix}[Configuration][General]"
 new_kv = {
-    "configurationOverrides": overrides_str,
-    "globalSettings": settings_str,
+    "configurationOverrides": json.dumps(global_overrides, separators=(",", ":")),
+    "globalSettings": json.dumps(global_settings, separators=(",", ":")),
     "hideWidget": "true",
+    "isEnabled": "true",
     "islandSeparatorWidget": "zayron.simple.separator",
     "islandsEnabled": "true",
     "lastPreset": preset_dir,
@@ -562,7 +605,7 @@ if not found_gen:
         out.append(f"{k}={v}")
 
 open(appletsrc_path, "w", encoding="utf-8").write("\n".join(out) + "\n")
-print(f"[TAMAM] Panel Colorizer FluentFrost preset ayarları yazıldı ({gen_header}).")
+print(f"[TAMAM] Panel Colorizer FluentFrost preset + global override ({len(global_overrides['associations'])} widget) doğrudan uygulandı.")
 PYEOF
 
         if [[ "$used_systemd" == true ]]; then
