@@ -177,7 +177,9 @@ print_category_details() {
             echo "    Kaynak: KDE Plasma 6 Dahili + templates/breezerc.tpl | Lisans: GPL-3.0-only | Durum: HAZIR"
             ;;
         theme)
-            echo " 1. BreezeLight Renk Şeması & Animasyon Hızı (0.707)"
+            echo " 1. FluentFrost Genel Teması (org.sirius.fluentfrost — Global Theme)"
+            echo "    Kaynak: look-and-feel/org.sirius.fluentfrost | Lisans: GPL-3.0-only | Durum: HAZIR"
+            echo " 2. BreezeLight Renk Şeması & Animasyon Hızı (0.707)"
             echo "    Kaynak: KDE Plasma Dahili + templates/kdeglobals.tpl | Lisans: GPL-3.0-only | Durum: HAZIR"
             ;;
         icons)
@@ -609,14 +611,25 @@ apply_templates() {
     fi
 
     if [[ "${CAT_ENABLED[theme]}" -eq 1 ]]; then
+        if [[ -d "$SCRIPT_DIR/look-and-feel/org.sirius.fluentfrost" ]]; then
+            mkdir -p "$DATA_DIR/plasma/look-and-feel"
+            rm -rf "$DATA_DIR/plasma/look-and-feel/org.sirius.fluentfrost"
+            cp -r "$SCRIPT_DIR/look-and-feel/org.sirius.fluentfrost" "$DATA_DIR/plasma/look-and-feel/org.sirius.fluentfrost"
+            if [[ -f "$SCRIPT_DIR/assets/wallpapers/fluentfrost-wallpaper.jpg" ]]; then
+                mkdir -p "$DATA_DIR/plasma/look-and-feel/org.sirius.fluentfrost/contents/previews"
+                cp "$SCRIPT_DIR/assets/wallpapers/fluentfrost-wallpaper.jpg" "$DATA_DIR/plasma/look-and-feel/org.sirius.fluentfrost/contents/previews/fullscreenpreview.jpg"
+            fi
+        fi
         if command -v plasma-apply-colorscheme >/dev/null 2>&1; then
             # Önce kwriteconfig6 ile ColorScheme yazılmaz; yoksa plasma-apply-colorscheme RGB renk tablolarını atlar
             plasma-apply-colorscheme BreezeLight >/dev/null 2>&1 || true
         else
             "$KWRITECONFIG" --file kdeglobals --group General --key ColorScheme BreezeLight
         fi
+        "$KWRITECONFIG" --file kdeglobals --group KDE --key LookAndFeelPackage org.sirius.fluentfrost
         "$KWRITECONFIG" --file kdeglobals --group KDE --key AnimationDurationFactor 0.7071067811865475
         "$KWRITECONFIG" --file kdeglobals --group KDE --key widgetStyle Breeze
+        echo "[TAMAM] FluentFrost Genel Teması (org.sirius.fluentfrost) ve BreezeLight renk şeması uygulandı."
     fi
 
     if [[ "${CAT_ENABLED[icons]}" -eq 1 ]]; then

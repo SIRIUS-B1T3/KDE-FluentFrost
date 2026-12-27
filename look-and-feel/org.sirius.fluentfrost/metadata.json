@@ -1,0 +1,20 @@
+{
+    "KPackageStructure": "Plasma/LookAndFeel",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "SIRIUS-B1T3"
+            }
+        ],
+        "Category": "Global Themes (Plasma 6)",
+        "Description": "KDE-FluentFrost — KDE Plasma 6 için yüzer cam panel ve Fluent tasarım genel teması",
+        "Id": "org.sirius.fluentfrost",
+        "License": "GPL-3.0-only",
+        "Name": "FluentFrost",
+        "Version": "1.0.0",
+        "Website": "https://github.com/SIRIUS-B1T3/KDE-FluentFrost"
+    },
+    "Keywords": "Desktop;Workspace;Appearance;Look and Feel;FluentFrost;",
+    "X-Plasma-APIVersion": "2",
+    "X-Plasma-MainScript": "defaults"
+}
