@@ -68,5 +68,9 @@ try {
 } catch (e) {}
 
 try {
-    panel.addWidget("org.sirius.kontrolistasyonu");
+    var ks = panel.addWidget("org.sirius.kontrolistasyonu");
+    ks.currentConfigGroup = ["General"];
+    ks.writeConfig("backgroundStyle", 1);
+    ks.writeConfig("panelOpacity", 98);
+    ks.writeConfig("popupGap", 0);
 } catch (e) {}
