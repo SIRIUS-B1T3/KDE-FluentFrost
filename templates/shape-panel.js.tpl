@@ -25,13 +25,16 @@ for (var i = 0; i < existingPanels.length; i++) {
     existingPanels[i].remove();
 }
 
-// 3. Yeni FluentFrost alt yüzer panelini oluştur
+// 3. Yeni FluentFrost alt yüzer panelini oluştur (özel genişlik korunur)
 var panel = new Panel();
 panel.location = "bottom";
 panel.height = 52;
 panel.floating = true;
 panel.alignment = "center";
-panel.lengthMode = "fit";
+panel.lengthMode = "custom";
+panel.minimumLength = 616;
+panel.maximumLength = 1381;
+panel.offset = 0;
 panel.hiding = "dodgewindows";
 
 // 4. FluentFrost panel araç dizilimini sırasıyla uygula

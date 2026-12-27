@@ -141,7 +141,7 @@ check_component_status() {
 print_panel_notice() {
     echo ""
     echo "  [UYARI — PANEL DİZİLİMİ VE VERİ KORUMA POLİTİKASI]"
-    echo "  Paneliniz FluentFrost düzenine (alt yüzer panel, 52px, ortalı, içeriğe sığdır,"
+    echo "  Paneliniz FluentFrost düzenine (alt yüzer panel, 52px, ortalı, özel genişlik 616–1381px,"
     echo "  pencerelerden kaçma + Kickoff, Simple Separator, Spacer, İkon Görev Yöneticisi,"
     echo "  Spacer, Sistem Tepsisi, Saat, Panel Colorizer, Kontrol İstasyonu) geçirilecektir."
     echo "  Mevcut görev yöneticinizdeki sabitlenmiş uygulamalar (launchers) korunacaktır."
@@ -155,7 +155,7 @@ print_category_details() {
     echo "================================================================"
     case "$cat_id" in
         panel)
-            echo " 1. Mevcut Paneli Şekillendirme (thickness=52, floating=1, center, fit, dodgewindows)"
+            echo " 1. Mevcut Paneli Şekillendirme (thickness=52, floating=1, center, custom 616-1381px, dodgewindows)"
             echo "    Kaynak: templates/shape-panel.js.tpl | Lisans: GPL-3.0-only | Durum: HAZIR"
             echo " 2. Kontrol İstasyonu (org.sirius.kontrolistasyonu)"
             echo "    Kaynak: GitHub (https://github.com/SIRIUS-B1T3/kglasscontrol) | Lisans: GPL-3.0-or-later | Durum: $(check_component_status org.sirius.kontrolistasyonu)"
@@ -534,10 +534,9 @@ preset_co["associations"] = [
     if pname == "org.kde.plasma.icontasks"
 ]
 
-# Global Overrides -> yeni paneldeki aktif widget ID'lerine bağla
+# Global Overrides -> yeni paneldeki aktif widget ID'lerine bağla (kickoff hariç)
 global_map = {
     "org.kde.plasma.icontasks": ["Global Override 1"],
-    "org.kde.plasma.kickoff": ["Global Override 1"],
     "org.kde.plasma.panelspacer": ["Global Override 1"],
     "zayron.simple.separator": ["Global Override 1"],
     "org.kde.plasma.systemtray": ["Sistem Tepsisi"],
