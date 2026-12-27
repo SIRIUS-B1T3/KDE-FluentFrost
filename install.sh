@@ -126,6 +126,9 @@ check_component_status() {
         Win11)
             [[ -d "$DATA_DIR/icons/Win11" || -d "/usr/share/icons/Win11" ]] && echo "KURULU" || echo "EKSİK"
             ;;
+        WillowLight)
+            [[ -d "$DATA_DIR/aurorae/themes/WillowLight" || -d "/usr/share/aurorae/themes/WillowLight" ]] && echo "KURULU" || echo "EKSİK"
+            ;;
         fluentfrost-wallpaper)
             [[ -f "$SCRIPT_DIR/assets/wallpapers/fluentfrost-wallpaper.jpg" ]] && echo "PAKETTE HAZIR" || echo "EKSİK"
             ;;
@@ -137,11 +140,11 @@ check_component_status() {
 
 print_panel_notice() {
     echo ""
-    echo "  [UYARI — PANEL ŞEKİLLENDİRME POLİTİKASI]"
-    echo "  Yalnızca mevcut panelinizin kendisi (alt konum, 52px yükseklik, yüzer/floating,"
-    echo "  ortalı, içeriğe sığdır, pencerelerden kaçma) ve Panel Colorizer (FluentFrost preset)"
-    echo "  şekillendirilecektir. Panelinizdeki mevcut araçların (widget) konumları ve kişisel"
-    echo "  ayarları DEĞİŞTİRİLMEYECEKTİR."
+    echo "  [UYARI — PANEL DİZİLİMİ VE VERİ KORUMA POLİTİKASI]"
+    echo "  Paneliniz FluentFrost düzenine (alt yüzer panel, 52px, ortalı, içeriğe sığdır,"
+    echo "  pencerelerden kaçma + Kickoff, Simple Separator, Spacer, İkon Görev Yöneticisi,"
+    echo "  Spacer, Sistem Tepsisi, Saat, Panel Colorizer, Kontrol İstasyonu) geçirilecektir."
+    echo "  Mevcut görev yöneticinizdeki sabitlenmiş uygulamalar (launchers) korunacaktır."
 }
 
 print_category_details() {
@@ -173,8 +176,10 @@ print_category_details() {
             echo "    Kaynak: GitHub (https://github.com/cadecomposer/modern-minimal-ui-sounds) | Lisans: CC-BY-SA-4.0 | Durum: $(check_component_status modern-minimal-ui-sounds-v1.2)"
             ;;
         windows)
-            echo " 1. Breeze Pencere Dekorasyonu (org.kde.breeze) & Stil (ButtonLarge, WD_FULL)"
-            echo "    Kaynak: templates/breezerc.tpl + kwinrc [org.kde.kdecoration2] | Lisans: GPL-3.0-only | Durum: HAZIR"
+            echo " 1. WillowLight Aurorae Pencere Dekorasyonu (doncsugar/willow-theme)"
+            echo "    Kaynak: GitHub (https://github.com/doncsugar/willow-theme) | Lisans: GPL-3.0-only | Durum: $(check_component_status WillowLight)"
+            echo " 2. Breeze Uygulama Stili (ButtonLarge, WD_FULL)"
+            echo "    Kaynak: templates/breezerc.tpl | Lisans: GPL-3.0-only | Durum: HAZIR"
             ;;
         theme)
             echo " 1. BreezeLight Renk Şeması & Animasyon Hızı (0.707)"
@@ -339,6 +344,10 @@ confirm_and_install_deps() {
         actions+=("GitHub -> https://github.com/yeyushengfan258/Win11-icon-theme.git -> $DATA_DIR/icons")
     fi
 
+    if [[ "${CAT_ENABLED[windows]}" -eq 1 && "$(check_component_status WillowLight)" == "EKSİK" ]]; then
+        actions+=("GitHub -> https://github.com/doncsugar/willow-theme.git (aurorae-themes/WillowLight -> $DATA_DIR/aurorae/themes/WillowLight)")
+    fi
+
     if [[ "${#actions[@]}" -eq 0 ]]; then
         echo "[BİLGİ] Harici GitHub/KDE Store indirmesi gerekmiyor."
         return 0
@@ -393,6 +402,20 @@ confirm_and_install_deps() {
         "$tmp_dir/Win11-icon-theme/install.sh" -d "$DATA_DIR/icons"
         rm -rf "$tmp_dir"
     fi
+
+    if [[ "${CAT_ENABLED[windows]}" -eq 1 && "$(check_component_status WillowLight)" == "EKSİK" ]]; then
+        local tmp_dir
+        tmp_dir="$(mktemp -d)"
+        echo "[İNDİRİLİYOR] https://github.com/doncsugar/willow-theme.git (WillowLight Aurorae)"
+        if git clone --depth 1 https://github.com/doncsugar/willow-theme.git "$tmp_dir/willow-theme"; then
+            mkdir -p "$DATA_DIR/aurorae/themes"
+            cp -r "$tmp_dir/willow-theme/aurorae-themes/WillowLight" "$DATA_DIR/aurorae/themes/WillowLight"
+            echo "[TAMAM] WillowLight pencere dekorasyonu kuruldu."
+        else
+            echo "[UYARI] WillowLight pencere dekorasyonu indirilemedi." >&2
+        fi
+        rm -rf "$tmp_dir"
+    fi
 }
 
 # --- ADIM D: Zaman Damgalı Yedekleme ---
@@ -422,9 +445,11 @@ create_backup() {
 # --- ADIM E: Şablon Uygulama, Panel Şekillendirme ve Canlı Yenileme ---
 apply_panel_shape() {
     local preset_dir="$CONFIG_DIR/panel-colorizer/presets/FluentFrost"
-    if [[ -f "$SCRIPT_DIR/templates/panel-colorizer/FluentFrost/settings.json" ]]; then
+    local settings_file="$SCRIPT_DIR/templates/panel-colorizer/FluentFrost/settings.json"
+    local overrides_file="$SCRIPT_DIR/templates/panel-colorizer/FluentFrost/overrides.json"
+    if [[ -f "$settings_file" ]]; then
         mkdir -p "$preset_dir"
-        cp "$SCRIPT_DIR/templates/panel-colorizer/FluentFrost/settings.json" "$preset_dir/settings.json"
+        cp "$settings_file" "$preset_dir/settings.json"
     fi
 
     print_panel_notice
@@ -435,10 +460,21 @@ apply_panel_shape() {
     fi
 
     local js_script
-    js_script="$(sed "s|__PRESET_DIR__|$preset_dir|g" "$SCRIPT_DIR/templates/shape-panel.js.tpl")"
+    js_script="$(python3 - "$SCRIPT_DIR/templates/shape-panel.js.tpl" "$preset_dir" "$settings_file" "$overrides_file" <<'PYEOF'
+import json, sys
+tpl_path, preset_dir, settings_path, overrides_path = sys.argv[1:5]
+tpl = open(tpl_path, "r", encoding="utf-8").read()
+settings_str = open(settings_path, "r", encoding="utf-8").read().strip() if settings_path else "{}"
+overrides_str = open(overrides_path, "r", encoding="utf-8").read().strip() if overrides_path else "{}"
+out = tpl.replace("__PRESET_DIR_JSON__", json.dumps(preset_dir))
+out = out.replace("__GLOBAL_SETTINGS_JSON__", json.dumps(settings_str))
+out = out.replace("__OVERRIDES_JSON__", json.dumps(overrides_str))
+sys.stdout.write(out)
+PYEOF
+)"
 
-    if "$QDBUS_BIN" org.kde.PlasmaShell /PlasmaShell org.kde.PlasmaShell.evaluateScript "$js_script" >/dev/null 2>&1; then
-        echo "[TAMAM] Mevcut panel FluentFrost geometrisine göre şekillendirildi (panel araçları korundu)."
+    if "$QDBUS_BIN" org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript "$js_script"; then
+        echo "[TAMAM] Panel FluentFrost dizilimine ve geometrisine geçirildi (görev yöneticisi kısayolları korundu)."
     else
         echo "[UYARI] PlasmaShell D-Bus çağrısı başarısız oldu (aktif grafik oturumu gerekir)." >&2
     fi
@@ -480,12 +516,18 @@ apply_templates() {
     fi
 
     if [[ "${CAT_ENABLED[windows]}" -eq 1 ]]; then
-        "$KWRITECONFIG" --file kwinrc --group org.kde.kdecoration2 --key library org.kde.breeze
-        "$KWRITECONFIG" --file kwinrc --group org.kde.kdecoration2 --key theme Breeze
+        if [[ -d "$DATA_DIR/aurorae/themes/WillowLight" || -d "/usr/share/aurorae/themes/WillowLight" ]]; then
+            "$KWRITECONFIG" --file kwinrc --group org.kde.kdecoration2 --key library org.kde.kwin.aurorae.v2
+            "$KWRITECONFIG" --file kwinrc --group org.kde.kdecoration2 --key theme __aurorae__svg__WillowLight
+            echo "[TAMAM] Pencere dekorasyonu (WillowLight Aurorae) yapılandırıldı."
+        else
+            "$KWRITECONFIG" --file kwinrc --group org.kde.kdecoration2 --key library org.kde.breeze
+            "$KWRITECONFIG" --file kwinrc --group org.kde.kdecoration2 --key theme Breeze
+            echo "[TAMAM] Pencere dekorasyonu (Breeze fallback) yapılandırıldı."
+        fi
         "$KWRITECONFIG" --file breezerc --group Style --key MenuItemDrawStrongFocus false
         "$KWRITECONFIG" --file breezerc --group Style --key WindowDragMode WD_FULL
         "$KWRITECONFIG" --file breezerc --group Windeco --key ButtonSize ButtonLarge
-        echo "[TAMAM] Pencere dekorasyonu (Breeze / ButtonLarge / WD_FULL) yapılandırıldı."
     fi
 
     if [[ "${CAT_ENABLED[kwin]}" -eq 1 && "$PLASMA_MAJOR" == "6" ]]; then
